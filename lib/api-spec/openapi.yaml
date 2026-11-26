@@ -1,0 +1,207 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: API specification
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+paths:
+  /review/state:
+    get:
+      operationId: getReviewState
+      responses:
+        "200":
+          description: Latest valid draft and run status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewState"
+  /review/run:
+    post:
+      operationId: runReview
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RunInput"
+      responses:
+        "200":
+          description: Successful run
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewState"
+        "422":
+          description: Invalid inputs or model result; previous draft retained
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewState"
+  /review/inputs:
+    get:
+      operationId: getReviewInputs
+      responses:
+        "200":
+          description: Local Markdown notes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/NoteFile"
+    put:
+      operationId: saveReviewInput
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NoteFile"
+      responses:
+        "200":
+          description: Saved local note
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NoteFile"
+  /review/inputs/{filename}:
+    delete:
+      operationId: deleteReviewInput
+      parameters:
+        - in: path
+          name: filename
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted note
+  /review/download:
+    get:
+      operationId: downloadReview
+      responses:
+        "200":
+          description: Arabic Markdown draft
+          content:
+            text/markdown:
+              schema:
+                type: string
+        "404":
+          description: No valid draft
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+components:
+  schemas:
+    NoteFile:
+      type: object
+      required: [filename, content]
+      properties:
+        filename:
+          type: string
+          pattern: '^[^/\\]+\.md$'
+        content:
+          type: string
+          maxLength: 100000
+    RunInput:
+      type: object
+      required: [mode]
+      properties:
+        mode:
+          type: string
+          enum: [fixture, model]
+    ReviewQuestion:
+      type: object
+      required: [id, question, required, hint, sourceFile, paragraph]
+      properties:
+        id:
+          type: string
+        question:
+          type: string
+        required:
+          type: string
+        hint:
+          type: string
+        sourceFile:
+          type: string
+        paragraph:
+          type: integer
+        excerpt:
+          type: [string, "null"]
+    ReviewDraft:
+      type: object
+      required: [id, createdAt, week, mode, questions]
+      properties:
+        id:
+          type: string
+        createdAt:
+          type: string
+        week:
+          type: string
+        mode:
+          type: string
+          enum: [fixture, model]
+        questions:
+          type: array
+          minItems: 3
+          maxItems: 3
+          items:
+            $ref: "#/components/schemas/ReviewQuestion"
+    ReviewRun:
+      type: object
+      required: [id, createdAt, mode, status, message]
+      properties:
+        id:
+          type: string
+        createdAt:
+          type: string
+        mode:
+          type: string
+          enum: [fixture, model]
+        status:
+          type: string
+          enum: [success, error, reused]
+        message:
+          type: string
+    ReviewState:
+      type: object
+      required: [draft, runs, previousDraft, nextRun, scheduleActive]
+      properties:
+        draft:
+          oneOf:
+            - $ref: "#/components/schemas/ReviewDraft"
+            - type: "null"
+        runs:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReviewRun"
+        previousDraft:
+          type: boolean
+        nextRun:
+          type: string
+        scheduleActive:
+          type: boolean
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+
